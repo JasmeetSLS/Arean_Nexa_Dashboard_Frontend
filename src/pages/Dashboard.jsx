@@ -710,7 +710,7 @@ export default function Dashboard() {
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search Participant / MPIN..."
+                  placeholder="Search Participant..."
                   value={searchParticipant}
                   onChange={(e) => setSearchParticipant(e.target.value)}
                   className="pl-8 pr-7 py-1.5 text-xs font-medium border border-gray-300 rounded-md bg-white w-52 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400"
