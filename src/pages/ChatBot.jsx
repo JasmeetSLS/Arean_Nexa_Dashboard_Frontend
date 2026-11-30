@@ -280,9 +280,10 @@ export default function ChatBot({ fullScreen = false }) {
    if (error) {
     return (
       <div className="flex flex-col items-center justify-center h-full w-full min-h-[300px] bg-white p-6 text-center">
-        <h2 className="text-xl font-bold text-rose-600 mb-2">Invalid Token</h2>
-        <p className="text-sm text-gray-500">The token is invalid or expired.</p>
-      </div>
+       <h2 className="text-xl font-bold text-rose-600 mb-2">
+        🚫 Unauthorized
+      </h2>
+    </div>
     );
   }
 
