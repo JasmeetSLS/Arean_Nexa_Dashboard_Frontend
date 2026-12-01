@@ -11,7 +11,6 @@ import {
   getArenaFilters,
   // Nexa
   exportNexaDailyReport,
-  exportNexaOverallAttendance,
   exportNexaOverallResult,
   getNexaFilters,
   // TV
@@ -74,9 +73,7 @@ export default function ReportModal({
   const [loadingDates, setLoadingDates] = useState(false);
 
   /* ---------- Nexa filters ---------- */
-  const [nexaProjects, setNexaProjects] = useState([]);
   const [nexaDates, setNexaDates] = useState([]);
-  const [selectedNexaProject, setSelectedNexaProject] = useState('');
   const [selectedNexaDate, setSelectedNexaDate] = useState('');
 
   /* ---------- TV filters ---------- */
@@ -91,8 +88,7 @@ export default function ReportModal({
 
   /* -------- which filters does the current tab need? -------- */
   const needsProject = 
-    (reportType === 'arena' && (activeTab === 'morning' || activeTab === 'overall' || activeTab === 'winner')) ||
-    (reportType === 'nexa' && (activeTab === 'morning' || activeTab === 'overall'));
+    (reportType === 'arena' && (activeTab === 'morning' || activeTab === 'overall' || activeTab === 'winner'));
     
   const needsDate = 
     (reportType === 'arena' && activeTab === 'morning') ||
@@ -105,7 +101,7 @@ export default function ReportModal({
 
   /* ---------- Ensure the current tab is valid when switching report types ---------- */
   useEffect(() => {
-    if (isNexa && !['morning', 'attendance', 'overall'].includes(activeTab)) {
+    if (isNexa && !['morning', 'overall'].includes(activeTab)) {
       setActiveTab('morning');
     }
   }, [reportType, isNexa, activeTab]);
@@ -145,30 +141,13 @@ export default function ReportModal({
     })();
   }, [isOpen, reportType, selectedProject]);
 
-  /* ---------- Load Nexa PROJECTS ---------- */
+  /* ---------- Load Nexa DATES (No Projects) ---------- */
   useEffect(() => {
     if (!isOpen || reportType !== 'nexa') return;
     (async () => {
       try {
-        setLoadingProjects(true);
-        const { data } = await getNexaFilters();
-        if (data?.success) {
-          const list = data.projects || [];
-          setNexaProjects(list);
-          if (!selectedNexaProject && list.length > 0) setSelectedNexaProject(list[0]);
-        }
-      } catch (e) { console.error('Failed to load Nexa projects', e); }
-      finally { setLoadingProjects(false); }
-    })();
-  }, [isOpen, reportType]);
-
-  /* ---------- Load Nexa DATES ---------- */
-  useEffect(() => {
-    if (!isOpen || reportType !== 'nexa' || !selectedNexaProject) return;
-    (async () => {
-      try {
         setLoadingDates(true);
-        const { data } = await getNexaFilters({ project: selectedNexaProject });
+        const { data } = await getNexaFilters();
         if (data?.success) {
           const list = data.dates || [];
           setNexaDates(list);
@@ -178,7 +157,7 @@ export default function ReportModal({
       } catch (e) { console.error('Failed to load Nexa dates', e); }
       finally { setLoadingDates(false); }
     })();
-  }, [isOpen, reportType, selectedNexaProject]);
+  }, [isOpen, reportType]);
 
   /* ---------- Load TV filters ---------- */
   useEffect(() => {
@@ -219,7 +198,6 @@ export default function ReportModal({
   /* ---------- download handler ---------- */
   const handleDownload = async (type) => {
     if (needsProject && reportType === 'arena' && !selectedProject) return alert('Please select a project.');
-    if (needsProject && reportType === 'nexa' && !selectedNexaProject) return alert('Please select a project.');
     if (reportType === 'arena' && activeTab === 'morning' && !selectedDate) return alert('Please select a date.');
     if (reportType === 'nexa' && activeTab === 'morning' && !selectedNexaDate) return alert('Please select a date.');
     if (reportType === 'tv' && activeTab === 'morning' && !selectedTVDate) return alert('Please select a date.');
@@ -236,9 +214,9 @@ export default function ReportModal({
         else if (type === 'overall')  res = await exportArenaOverallResult({ project: selectedProject });
         else if (type === 'winner')   res = await exportArenaWinner({ project: selectedProject });
       } else if (reportType === 'nexa') {
-        if (type === 'morning')       res = await exportNexaDailyReport({ project: selectedNexaProject, date: selectedNexaDate });
-        else if (type === 'attendance') res = await exportNexaOverallAttendance();
-        else if (type === 'overall')  res = await exportNexaOverallResult({ project: selectedNexaProject });
+        // ✅ NEXA ONLY 2 APIS
+        if (type === 'morning')       res = await exportNexaDailyReport({ date: selectedNexaDate });
+        else if (type === 'overall')  res = await exportNexaOverallResult();
       } else {
         if (type === 'morning')         res = await exportTVMorning({ date: selectedTVDate });
         else if (type === 'attendance') res = await exportTVOverallAttendance();
@@ -249,8 +227,8 @@ export default function ReportModal({
 
       const { ext, mime } = fileMetaFor(type);
       
-      // ✅ FIX: Read the filename directly from the backend headers
-      let filename = `Report_${Date.now()}.${ext}`; // Fallback
+      // Read filename from backend headers
+      let filename = `Report_${Date.now()}.${ext}`;
       const disposition = res.headers['content-disposition'];
       if (disposition && disposition.includes('filename=')) {
         filename = disposition.split('filename=')[1].replace(/"/g, '');
@@ -304,8 +282,9 @@ export default function ReportModal({
     { id: 'winner', label: 'Winners' },
   ];
 
+  // ✅ RESTRICT NEXA TABS TO MORNING AND OVERALL ONLY
   const tabs = allTabs.filter(tab => {
-    if (reportType === 'nexa') return ['morning', 'attendance', 'overall'].includes(tab.id);
+    if (reportType === 'nexa') return ['morning', 'overall'].includes(tab.id);
     return true;
   });
 
@@ -487,20 +466,6 @@ export default function ReportModal({
                     </div>
                   )}
 
-                  {reportType === 'nexa' && needsProject && (
-                    <div className="flex flex-col gap-1 w-1/2">
-                      <label className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">Nexa Project</label>
-                      <select
-                        value={selectedNexaProject}
-                        onChange={(e) => setSelectedNexaProject(e.target.value)}
-                        className="border border-gray-300 rounded px-3 py-1.5 text-xs font-semibold text-gray-800 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                      >
-                        <option value="" disabled>Select Project</option>
-                        {nexaProjects.map((p) => <option key={p} value={p}>{p}</option>)}
-                      </select>
-                    </div>
-                  )}
-
                   {needsDate && (
                     <div className="flex flex-col gap-1 w-1/2">
                       <label className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">Date</label>
@@ -519,7 +484,7 @@ export default function ReportModal({
                         <select
                           value={selectedNexaDate}
                           onChange={(e) => setSelectedNexaDate(e.target.value)}
-                          disabled={!selectedNexaProject || nexaDates.length === 0}
+                          disabled={nexaDates.length === 0}
                           className="border border-gray-300 rounded px-3 py-1.5 text-xs font-semibold text-gray-800 bg-white focus:ring-2 focus:ring-indigo-500 outline-none disabled:bg-gray-100 disabled:text-gray-400"
                         >
                           <option value="">-- Select Date --</option>
@@ -585,7 +550,7 @@ export default function ReportModal({
                 <div className="text-center space-y-4">
                   <button
                     onClick={() => handleDownload('morning')}
-                    disabled={downloading || (isTV ? !selectedTVDate : isNexa ? (!selectedNexaDate || !selectedNexaProject) : (!selectedDate || !selectedProject))}
+                    disabled={downloading || (isTV ? !selectedTVDate : isNexa ? !selectedNexaDate : (!selectedDate || !selectedProject))}
                     className="flex items-center justify-center gap-2 w-full py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-50 transition"
                   >
                     <Download className="h-4 w-4" />{' '}
@@ -617,7 +582,7 @@ export default function ReportModal({
                 <div className="text-center space-y-4">
                   <button
                     onClick={() => handleDownload('overall')}
-                    disabled={downloading || (needsProject && reportType === 'arena' && !selectedProject) || (needsProject && reportType === 'nexa' && !selectedNexaProject)}
+                    disabled={downloading || (needsProject && reportType === 'arena' && !selectedProject)}
                     className="flex items-center justify-center gap-2 w-full py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-50 transition"
                   >
                     <Download className="h-4 w-4" />{' '}
